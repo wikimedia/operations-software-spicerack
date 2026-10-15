@@ -48,6 +48,30 @@ class TestAlerting:
         assert am_rmdt.called
         assert icinga_rmdt.called
 
+    @pytest.mark.parametrize(
+        "icinga_error, am_error, message",
+        (
+            (icinga.IcingaError("down"), None, "on Icinga: down$"),
+            (None, alertmanager.AlertmanagerError("down"), "on Alertmanager: down$"),
+            (
+                icinga.IcingaError("down"),
+                alertmanager.AlertmanagerError("down"),
+                "on Icinga: down, Alertmanager: down$",
+            ),
+        ),
+    )
+    @mock.patch("spicerack.icinga.IcingaHosts.remove_downtime")
+    @mock.patch("spicerack.alertmanager.AlertmanagerHosts.remove_downtime")
+    def test_remove_downtime_error(self, am_rmdt, icinga_rmdt, icinga_error, am_error, message):
+        """It should attempt to remove the downtime on both Icinga and Alertmanager and then raise any error."""
+        icinga_rmdt.side_effect = icinga_error
+        am_rmdt.side_effect = am_error
+        with pytest.raises(alerting.AlertingError, match=message):
+            self.alerting_hosts.remove_downtime("foo")
+
+        assert icinga_rmdt.called
+        am_rmdt.assert_called_once_with("foo")
+
     @mock.patch("spicerack.icinga.IcingaHosts.downtime")
     @mock.patch("spicerack.alertmanager.AlertmanagerHosts.downtime")
     @mock.patch("spicerack.icinga.IcingaHosts.remove_downtime")

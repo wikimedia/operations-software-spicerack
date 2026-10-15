@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from spicerack.administrative import Reason
 from spicerack.alertmanager import AlertmanagerHosts
+from spicerack.exceptions import SpicerackError
 from spicerack.icinga import IcingaHosts
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,27 @@ class AlertingHosts:
         Arguments:
             downtime_id: the alertmanager downtime ID to remove.
 
+        Raises:
+            spicerack.alerting.AlertingError: if removing the downtime failed on Icinga or Alertmanager. The removal is
+            attempted on both regardless of the failure of the other one.
+
         """
-        self._icinga.remove_downtime()
-        return self._am.remove_downtime(downtime_id)
+        errors = []
+        try:
+            self._icinga.remove_downtime()
+        except SpicerackError as e:
+            logger.error("Failed to remove the Icinga downtime: %s", e)
+            errors.append(f"Icinga: {e}")
+
+        try:
+            self._am.remove_downtime(downtime_id)
+        except SpicerackError as e:
+            logger.error("Failed to remove the Alertmanager silence(s): %s", e)
+            errors.append(f"Alertmanager: {e}")
+
+        if errors:
+            raise AlertingError(f"Failed to remove the downtime on {', '.join(errors)}")
+
+
+class AlertingError(SpicerackError):
+    """Custom exception class for errors of this module."""
