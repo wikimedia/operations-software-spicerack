@@ -72,11 +72,14 @@ class TestAlertmanager:
         assert response == ""
         assert self.requests_mock.call_count == 0
 
-    def test_delete_silence_dry_run(self):
-        """It should delete a downtime."""
+    def test_delete_silence_dry_run(self, caplog):
+        """It should not delete a downtime in dry-run mode, logging what it would do."""
         self.requests_mock.delete("/api/v2/silence/foobar")
-        self.am_dry_run.remove_downtime("nonexistent")
+        with caplog.at_level(logging.INFO):
+            self.am_dry_run.remove_downtime("nonexistent")
+
         assert self.requests_mock.call_count == 0
+        assert "Would have deleted silence ID nonexistent" in caplog.text
 
     def test_delete_silence_basic(self):
         """It should delete a downtime."""

@@ -187,7 +187,7 @@ class Alertmanager:
         """
         try:
             self._api_request("delete", f"silence/{downtime_id}")
-            logger.info("Deleted silence ID %s", downtime_id)
+            logger.info("%s silence ID %s", "Would have deleted" if self._dry_run else "Deleted", downtime_id)
         except AlertmanagerError as e:
             if (
                 e.response is not None
